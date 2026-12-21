@@ -4,7 +4,7 @@
 
 ## Run
 
-Requires Python 3.9+; no third-party packages are needed.
+Requires Python 3.10+; no third-party packages are needed.
 
 ```bash
 cd tests/site
@@ -24,7 +24,7 @@ Open `http://127.0.0.1:8000/probe.html`. Keep the page on that hostname for the 
 
 ## Explicit exclusions
 
-This site does not configure or use a proxy, intercept traffic, connect to SEB, modify an exam page, call an AI/model API, extract exam content, or submit answers. It is not intended to test or defeat browser lockdown or examination controls.
+This site does not configure or use a proxy, intercept traffic, connect to SEB, modify an exam page, call an AI/model API, extract exam content, or submit answers. The planned panel stub is intentionally excluded because it belongs to the separate page-integration path, not this standalone fixture harness. It is not intended to test or defeat browser lockdown or examination controls.
 
 ## Important interpretation limits
 
