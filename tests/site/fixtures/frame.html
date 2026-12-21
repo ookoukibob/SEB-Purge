@@ -59,7 +59,7 @@
 
   window.SELFTEST = async function (rid) {
     var state = await same.loaded;
-    RPT.log("same-frame-load-event", state === "loaded", "state=" + state, rid);
+    parent.RPT.log("same-frame-load-event", state === "loaded", "state=" + state, rid);
     var ready = await same.ready;
     RPT.log("same-frame-ready", ready === "ready", "state=" + ready, rid);
     if (ready === "ready") {
