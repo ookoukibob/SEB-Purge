@@ -4,18 +4,17 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import gzip
 import hashlib
 import html
 import mimetypes
-import re
-import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parent
-UNIT = "答😀e\u0301é—\n"
+UNIT = "答😀e\\u0301é—\\n"
 BIG = UNIT * 20000
 
 
@@ -47,10 +46,15 @@ def wants_gzip(header: str | None) -> bool:
     return prefs.get("*", 0.0) > 0.0
 
 
-def expected_sri() -> str:
-    data = (ROOT / "fixtures" / "hashed.js").read_bytes()
-    import base64
-    return "sha384-" + base64.b64encode(hashlib.sha384(data).digest()).decode("ascii")
+def template_values() -> dict[str, str]:
+    source = (ROOT / "fixtures" / "hashed.js").read_bytes()
+    sri = "sha384-" + base64.b64encode(hashlib.sha384(source).digest()).decode("ascii")
+    return {
+        "{{SRI}}": sri,
+        "{{CP}}": str(len(BIG)),
+        "{{U16}}": str(len(BIG.encode("utf-16-le")) // 2),
+        "{{BYTES}}": str(len(BIG.encode("utf-8"))),
+    }
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -75,10 +79,6 @@ class Handler(SimpleHTTPRequestHandler):
             return "text/html; charset=utf-8"
         return mimetypes.guess_type(path)[0] or "application/octet-stream"
 
-    def end_headers(self) -> None:
-        self.send_header("X-Content-Type-Options", "nosniff")
-        super().end_headers()
-
     def do_GET(self) -> None:
         path = Path(self.translate_path(self.path))
         if not path.is_file():
@@ -86,33 +86,25 @@ class Handler(SimpleHTTPRequestHandler):
             return
 
         body = path.read_bytes()
-        content_type = self.guess_type(str(path))
-        if path.name == "csp.html":
+        if path.name in {"csp.html", "csp-selftest.js"}:
             text = body.decode("utf-8")
-            text = text.replace("{{SRI}}", expected_sri())
-            text = text.replace("{{BIG}}", html.escape(BIG))
-            text = text.replace("{{CP}}", str(len(BIG)))
-            text = text.replace("{{U16}}", str(len(BIG.encode("utf-16-le")) // 2))
-            text = text.replace("{{BYTES}}", str(len(BIG.encode("utf-8"))))
+            if path.name == "csp.html":
+                text = text.replace("{{BIG}}", html.escape(BIG))
+            for token, value in template_values().items():
+                text = text.replace(token, value)
             body = text.encode("utf-8")
 
-        use_gzip = wants_gzip(self.headers.get("Accept-Encoding"))
-        if use_gzip and len(body) >= 256:
+        compressed = wants_gzip(self.headers.get("Accept-Encoding")) and len(body) >= 256
+        if compressed:
             body = gzip.compress(body)
+
         self.send_response(200)
-        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Type", self.guess_type(str(path)))
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("Vary", "Accept-Encoding")
-        if use_gzip and len(body) >= 20:
-            # The body is compressed only in this branch.
-            try:
-                gzip.decompress(body)
-                is_gzip = True
-            except OSError:
-                is_gzip = False
-            if is_gzip:
-                self.send_header("Content-Encoding", "gzip")
+        if compressed:
+            self.send_header("Content-Encoding", "gzip")
         self.end_headers()
         self.wfile.write(body)
 
@@ -127,7 +119,7 @@ def main() -> None:
     try:
         server.serve_forever()
     except KeyboardInterrupt:
-        print("\nStopping.")
+        print("\\nStopping.")
     finally:
         server.server_close()
 
