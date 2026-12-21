@@ -5,7 +5,7 @@
 <script>
 window.PLAIN_OK = true;
 window.SELFTEST = async function (rid) {
-  RPT.log("plain-dom-marker", document.getElementById("marker").textContent === "Fixture loaded.", "", rid);
+  parent.RPT.log("plain-dom-marker", document.getElementById("marker").textContent === "Fixture loaded.", "", rid);
   RPT.log("plain-script-marker", window.PLAIN_OK === true, "", rid);
 };
 </script></body></html>
