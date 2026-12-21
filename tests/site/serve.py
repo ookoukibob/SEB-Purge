@@ -14,7 +14,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parent
-UNIT = "答😀e\\u0301é—\\n"
+UNIT = "答😀e\u0301é—\n"
 BIG = UNIT * 20000
 
 
@@ -119,7 +119,7 @@ def main() -> None:
     try:
         server.serve_forever()
     except KeyboardInterrupt:
-        print("\\nStopping.")
+        print("\nStopping.")
     finally:
         server.server_close()
 
