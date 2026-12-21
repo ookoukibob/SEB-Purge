@@ -12,7 +12,7 @@
   window.SELFTEST = async function (rid) {
     var goodState = await settle("good", 5000);
     var badState = await settle("bad", 5000);
-    RPT.log("sri-good-state", goodState === "loaded", "state=" + goodState, rid);
+    parent.RPT.log("sri-good-state", goodState === "loaded", "state=" + goodState, rid);
     RPT.log("sri-good-marker", window.HASHED_OK === true, "", rid);
 
     var resourceAvailable = false;
