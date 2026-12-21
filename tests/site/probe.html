@@ -27,7 +27,29 @@
   <script>
     "use strict";
     var FIXTURES = ["plain", "spa", "frame", "csp"];
+    var EXPECTED = [
+      "plain:load-event", "plain-dom-marker", "plain-script-marker",
+      "spa:load-event", "naive-set-reverted", "naive-dom-value-empty",
+      "native-setter-accepted", "native-dom-value-kept",
+      "frame:load-event", "same-frame-load-event", "same-frame-ready",
+      "same-frame-dom", "same-frame-selection", "cross-frame-load-event",
+      "cross-frame-ready", "cross-frame-dom-blocked", "sandbox-load-event",
+      "sandbox-ready", "sandbox-opaque",
+      "csp:load-event", "sri-good-state", "sri-good-marker",
+      "sri-bad-resource-available", "sri-bad-error-event", "sri-bad-not-executed",
+      "sri-bad-blocked-by-sri-candidate", "big-codepoints", "big-utf16-units",
+      "big-utf8-bytes", "astral-intact", "combining-intact"
+    ];
     var latest = null;
+
+    function classify(before, after) {
+      if (before === undefined && after === undefined) return "未执行";
+      if (before === undefined) return "仅复测";
+      if (after === undefined) return "仅基线";
+      if (before && after) return "稳定";
+      if (before && !after) return "回归";
+      return "改善";
+    }
 
     function loadFixture(name, ms) {
       return new Promise(function (resolve) {
@@ -86,24 +108,16 @@
       status.textContent = "Finished " + kind + " (" + (latest ? latest.rows.length : 0) + " assertions).";
       if (latest) {
         try {
-          var key = "fixture-" + kind;
-          var saved = JSON.parse(localStorage.getItem(key) || "null");
-          localStorage.setItem(key, JSON.stringify(latest));
+          localStorage.setItem("fixture-" + kind, JSON.stringify(latest));
           if (kind === "retest") {
             var baseline = JSON.parse(localStorage.getItem("fixture-baseline") || "null");
-            if (baseline) {
-              var names = {};
-              baseline.rows.forEach(function (x) { names[x.name] = x.pass; });
-              latest.classification = latest.rows.map(function (x) {
-                var before = names[x.name];
-                if (before === undefined) return { name: x.name, status: "仅复测" };
-                if (x.pass && before) return { name: x.name, status: "稳定" };
-                if (!x.pass && before) return { name: x.name, status: "回归" };
-                if (x.pass && !before) return { name: x.name, status: "改善" };
-                return { name: x.name, status: "持续失败" };
-              });
-              localStorage.setItem("fixture-retest", JSON.stringify(latest));
-            }
+            var before = Object.create(null), after = Object.create(null);
+            if (baseline) baseline.rows.forEach(function (x) { before[x.name] = x.pass; });
+            latest.rows.forEach(function (x) { after[x.name] = x.pass; });
+            latest.classification = EXPECTED.map(function (name) {
+              return { name: name, status: classify(before[name], after[name]) };
+            });
+            localStorage.setItem("fixture-retest", JSON.stringify(latest));
           }
         } catch (e) {
           status.textContent += " (localStorage unavailable: " + e + ")";
