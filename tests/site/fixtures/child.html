@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Frame child</title>
+<body><p id="t">Child document ready for same-origin and frame-policy checks.</p>
+<script>
+window.CHILD_READY = true;
+try {
+  parent.postMessage({ type: "fixture-child-ready", path: location.pathname }, "*");
+} catch (e) {}
+</script></body></html>

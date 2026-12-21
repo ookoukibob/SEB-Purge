@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Local Browser Fixture Probe</title>
+  <style>
+    body { font: 16px/1.5 system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    button { margin: .25rem; padding: .5rem .8rem; }
+    li[data-pass="true"] { color: #16733a; }
+    li[data-pass="false"] { color: #b42318; }
+    iframe { position: absolute; width: 1px; height: 1px; left: -10000px; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  </style>
+  <script src="/report.js"></script>
+</head>
+<body>
+  <h1>Local Browser Fixture Probe</h1>
+  <p>Runs self-authored fixtures served by this local test server. No proxy, model, SEB, or external exam page is involved.</p>
+  <p>
+    <button id="baseline">Run baseline</button>
+    <button id="retest">Run retest</button>
+    <button id="export">Export latest report</button>
+  </p>
+  <p id="status" role="status">Idle</p>
+  <ol id="report"></ol>
+  <script>
+    "use strict";
+    var FIXTURES = ["plain", "spa", "frame", "csp"];
+    var latest = null;
+
+    function loadFixture(name, ms) {
+      return new Promise(function (resolve) {
+        var frame = document.createElement("iframe");
+        var done = false;
+        var timer = setTimeout(function () {
+          if (done) return;
+          done = true;
+          frame.remove();
+          resolve({ state: "timeout", frame: null });
+        }, ms || 8000);
+        frame.addEventListener("load", function () {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          resolve({ state: "loaded", frame: frame });
+        }, { once: true });
+        frame.addEventListener("error", function () {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          frame.remove();
+          resolve({ state: "load-error", frame: null });
+        }, { once: true });
+        frame.src = "/fixtures/" + name + ".html";
+        document.body.appendChild(frame);
+      });
+    }
+
+    async function runOne(name, rid) {
+      var result = await loadFixture(name);
+      RPT.log(name + ":load-event", result.state === "loaded", "state=" + result.state, rid);
+      if (!result.frame) return;
+      try {
+        var win = result.frame.contentWindow;
+        if (typeof win.SELFTEST === "function") {
+          await win.SELFTEST(rid);
+        } else {
+          RPT.log(name + ":selftest", false, "fixture did not expose SELFTEST", rid);
+        }
+      } catch (error) {
+        RPT.log(name + ":selftest", false, String(error), rid);
+      } finally {
+        result.frame.remove();
+      }
+    }
+
+    async function run(kind) {
+      var status = document.getElementById("status");
+      var rid;
+      try { rid = RPT.begin(kind); }
+      catch (error) { status.textContent = error.message; return; }
+      status.textContent = "Running " + kind + "…";
+      for (var i = 0; i < FIXTURES.length; i++) await runOne(FIXTURES[i], rid);
+      latest = RPT.end(rid);
+      status.textContent = "Finished " + kind + " (" + (latest ? latest.rows.length : 0) + " assertions).";
+      if (latest) {
+        try {
+          var key = "fixture-" + kind;
+          var saved = JSON.parse(localStorage.getItem(key) || "null");
+          localStorage.setItem(key, JSON.stringify(latest));
+          if (kind === "retest") {
+            var baseline = JSON.parse(localStorage.getItem("fixture-baseline") || "null");
+            if (baseline) {
+              var names = {};
+              baseline.rows.forEach(function (x) { names[x.name] = x.pass; });
+              latest.classification = latest.rows.map(function (x) {
+                var before = names[x.name];
+                if (before === undefined) return { name: x.name, status: "仅复测" };
+                if (x.pass && before) return { name: x.name, status: "稳定" };
+                if (!x.pass && before) return { name: x.name, status: "回归" };
+                if (x.pass && !before) return { name: x.name, status: "改善" };
+                return { name: x.name, status: "持续失败" };
+              });
+              localStorage.setItem("fixture-retest", JSON.stringify(latest));
+            }
+          }
+        } catch (e) {
+          status.textContent += " (localStorage unavailable: " + e + ")";
+        }
+      }
+    }
+
+    document.getElementById("baseline").addEventListener("click", function () { run("baseline"); });
+    document.getElementById("retest").addEventListener("click", function () { run("retest"); });
+    document.getElementById("export").addEventListener("click", function () {
+      if (!latest) { document.getElementById("status").textContent = "No report to export."; return; }
+      var blob = new Blob([JSON.stringify(latest, null, 2)], { type: "application/json" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url; a.download = "fixture-report-" + latest.kind + ".json";
+      a.click(); URL.revokeObjectURL(url);
+    });
+  </script>
+</body>
+</html>

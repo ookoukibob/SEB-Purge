@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Frame fixture</title>
+<body>
+<h1>Frame fixture</h1><div id="slot"></div>
+<script src="/report.js"></script>
+<script>
+(function () {
+  var otherHost = location.hostname === "localhost" ? "127.0.0.1" : "localhost";
+  var otherOrigin = location.protocol + "//" + otherHost + (location.port ? ":" + location.port : "");
+  var records = Object.create(null);
+
+  function makeFrame(id, src, sandbox) {
+    var frame = document.createElement("iframe");
+    frame.id = id;
+    frame.style.cssText = "width:100%;height:110px;border:1px solid #aaa";
+    var loadedResolve, readyResolve;
+    var loaded = new Promise(function (resolve) { loadedResolve = resolve; });
+    var ready = new Promise(function (resolve) { readyResolve = resolve; });
+    var loadDone = false, readyDone = false;
+    var timer = setTimeout(function () {
+      if (!loadDone) { loadDone = true; loadedResolve("timeout"); }
+      if (!readyDone) { readyDone = true; readyResolve("ready-timeout"); }
+    }, 6000);
+    frame.addEventListener("load", function () {
+      if (!loadDone) { loadDone = true; loadedResolve("loaded"); }
+    }, { once: true });
+    frame.addEventListener("error", function () {
+      if (!loadDone) { loadDone = true; loadedResolve("load-error"); }
+    }, { once: true });
+    if (sandbox) frame.setAttribute("sandbox", sandbox);
+    records[id] = {
+      frame: frame, loaded: loaded, ready: ready,
+      markReady: function () {
+        if (!readyDone) { readyDone = true; readyResolve("ready"); clearTimeout(timer); }
+      }
+    };
+    frame.src = src;
+    document.getElementById("slot").appendChild(frame);
+    return records[id];
+  }
+
+  window.addEventListener("message", function (event) {
+    var data = event.data;
+    if (!data || data.type !== "fixture-child-ready") return;
+    Object.keys(records).forEach(function (id) {
+      var rec = records[id];
+      if (event.source !== rec.frame.contentWindow) return;
+      if (data.path !== "/fixtures/child.html") return;
+      if (id === "cross" && event.origin !== otherOrigin) return;
+      if (id === "same" && event.origin !== location.origin) return;
+      if (id === "sand" && event.origin !== "null") return;
+      rec.markReady();
+    });
+  });
+
+  var same = makeFrame("same", "/fixtures/child.html");
+  var cross = makeFrame("cross", otherOrigin + "/fixtures/child.html");
+  var sand = makeFrame("sand", "/fixtures/child.html", "allow-scripts");
+
+  window.SELFTEST = async function (rid) {
+    var state = await same.loaded;
+    RPT.log("same-frame-load-event", state === "loaded", "state=" + state, rid);
+    var ready = await same.ready;
+    RPT.log("same-frame-ready", ready === "ready", "state=" + ready, rid);
+    if (ready === "ready") {
+      var doc = same.frame.contentDocument;
+      RPT.log("same-frame-dom", !!doc && !!doc.getElementById("t"), "", rid);
+      if (doc) {
+        var range = doc.createRange(); range.selectNodeContents(doc.getElementById("t"));
+        var selection = doc.getSelection(); selection.removeAllRanges(); selection.addRange(range);
+        RPT.log("same-frame-selection", selection.toString().length > 0, "", rid);
+      }
+    }
+
+    state = await cross.loaded;
+    RPT.log("cross-frame-load-event", state === "loaded", "state=" + state, rid);
+    ready = await cross.ready;
+    RPT.log("cross-frame-ready", ready === "ready", "state=" + ready, rid);
+    if (ready === "ready") {
+      var blocked = false;
+      try { blocked = cross.frame.contentDocument === null; } catch (e) { blocked = true; }
+      RPT.log("cross-frame-dom-blocked", blocked, "", rid);
+    }
+
+    state = await sand.loaded;
+    RPT.log("sandbox-load-event", state === "loaded", "state=" + state, rid);
+    ready = await sand.ready;
+    RPT.log("sandbox-ready", ready === "ready", "state=" + ready, rid);
+    if (ready === "ready") {
+      var opaque = false;
+      try { opaque = sand.frame.contentDocument === null; } catch (e) { opaque = true; }
+      RPT.log("sandbox-opaque", opaque, "origin is expected to be null", rid);
+    }
+  };
+})();
+</script></body></html>

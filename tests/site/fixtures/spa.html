@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Controlled input fixture</title>
+<body>
+<h1>Simplified controlled-input fixture</h1>
+<label>Controlled value <input id="controlled"></label>
+<script src="/report.js"></script>
+<script>
+(function () {
+  var ctl = document.getElementById("controlled");
+  var state = { text: "" }, tracker = "";
+  var descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+  var nativeSet = descriptor.set, nativeGet = descriptor.get;
+
+  Object.defineProperty(ctl, "value", {
+    configurable: true,
+    get: function () { return nativeGet.call(this); },
+    set: function (value) { nativeSet.call(this, value); tracker = String(value); }
+  });
+
+  function render() {
+    nativeSet.call(ctl, state.text);
+    tracker = state.text;
+  }
+
+  ctl.addEventListener("input", function () {
+    var value = nativeGet.call(ctl);
+    if (value !== tracker) {
+      tracker = value;
+      state.text = value;
+    }
+    setTimeout(render, 0);
+  });
+
+  window.SELFTEST = async function (rid) {
+    ctl.value = "naive assignment";
+    ctl.dispatchEvent(new Event("input", { bubbles: true }));
+    await new Promise(function (resolve) { setTimeout(resolve, 20); });
+    RPT.log("naive-set-reverted", ctl.value === "", "value=" + ctl.value, rid);
+    RPT.log("naive-dom-value-empty", state.text === "", "state=" + state.text, rid);
+
+    nativeSet.call(ctl, "native setter");
+    ctl.dispatchEvent(new Event("input", { bubbles: true }));
+    await new Promise(function (resolve) { setTimeout(resolve, 20); });
+    RPT.log("native-setter-accepted", state.text === "native setter", "state=" + state.text, rid);
+    RPT.log("native-dom-value-kept", ctl.value === "native setter", "value=" + ctl.value, rid);
+  };
+})();
+</script></body></html>

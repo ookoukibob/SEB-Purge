@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>SRI and Unicode fixture</title>
+<body>
+<h1>SRI and Unicode fixture</h1>
+<p id="big">{{BIG}}</p>
+<script src="/fixtures/csp-hook.js"></script>
+<script id="good" src="/fixtures/hashed.js" integrity="{{SRI}}" crossorigin="anonymous"></script>
+<script id="bad" src="/fixtures/hashed-bad.js" integrity="sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" crossorigin="anonymous"></script>
+<script src="/fixtures/csp-selftest.js"></script>
+</body></html>
