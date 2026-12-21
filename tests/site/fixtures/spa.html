@@ -35,7 +35,7 @@
     ctl.value = "naive assignment";
     ctl.dispatchEvent(new Event("input", { bubbles: true }));
     await new Promise(function (resolve) { setTimeout(resolve, 20); });
-    RPT.log("naive-set-reverted", ctl.value === "", "value=" + ctl.value, rid);
+    parent.RPT.log("naive-set-reverted", ctl.value === "", "value=" + ctl.value, rid);
     RPT.log("naive-dom-value-empty", state.text === "", "state=" + state.text, rid);
 
     nativeSet.call(ctl, "native setter");
