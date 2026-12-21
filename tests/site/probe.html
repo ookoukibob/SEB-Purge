@@ -48,7 +48,8 @@
       if (after === undefined) return "仅基线";
       if (before && after) return "稳定";
       if (before && !after) return "回归";
-      return "改善";
+      if (!before && after) return "改善";
+      return "持续失败";
     }
 
     function loadFixture(name, ms) {
