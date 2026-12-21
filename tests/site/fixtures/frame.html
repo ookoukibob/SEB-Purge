@@ -2,7 +2,7 @@
 <html lang="en"><meta charset="utf-8"><title>Frame fixture</title>
 <body>
 <h1>Frame fixture</h1><div id="slot"></div>
-<script src="/report.js"></script>
+
 <script>
 (function () {
   var otherHost = location.hostname === "localhost" ? "127.0.0.1" : "localhost";
@@ -61,35 +61,35 @@
     var state = await same.loaded;
     parent.RPT.log("same-frame-load-event", state === "loaded", "state=" + state, rid);
     var ready = await same.ready;
-    RPT.log("same-frame-ready", ready === "ready", "state=" + ready, rid);
+    parent.RPT.log("same-frame-ready", ready === "ready", "state=" + ready, rid);
     if (ready === "ready") {
       var doc = same.frame.contentDocument;
-      RPT.log("same-frame-dom", !!doc && !!doc.getElementById("t"), "", rid);
+      parent.RPT.log("same-frame-dom", !!doc && !!doc.getElementById("t"), "", rid);
       if (doc) {
         var range = doc.createRange(); range.selectNodeContents(doc.getElementById("t"));
         var selection = doc.getSelection(); selection.removeAllRanges(); selection.addRange(range);
-        RPT.log("same-frame-selection", selection.toString().length > 0, "", rid);
+        parent.RPT.log("same-frame-selection", selection.toString().length > 0, "", rid);
       }
     }
 
     state = await cross.loaded;
-    RPT.log("cross-frame-load-event", state === "loaded", "state=" + state, rid);
+    parent.RPT.log("cross-frame-load-event", state === "loaded", "state=" + state, rid);
     ready = await cross.ready;
-    RPT.log("cross-frame-ready", ready === "ready", "state=" + ready, rid);
+    parent.RPT.log("cross-frame-ready", ready === "ready", "state=" + ready, rid);
     if (ready === "ready") {
       var blocked = false;
       try { blocked = cross.frame.contentDocument === null; } catch (e) { blocked = true; }
-      RPT.log("cross-frame-dom-blocked", blocked, "", rid);
+      parent.RPT.log("cross-frame-dom-blocked", blocked, "", rid);
     }
 
     state = await sand.loaded;
-    RPT.log("sandbox-load-event", state === "loaded", "state=" + state, rid);
+    parent.RPT.log("sandbox-load-event", state === "loaded", "state=" + state, rid);
     ready = await sand.ready;
-    RPT.log("sandbox-ready", ready === "ready", "state=" + ready, rid);
+    parent.RPT.log("sandbox-ready", ready === "ready", "state=" + ready, rid);
     if (ready === "ready") {
       var opaque = false;
       try { opaque = sand.frame.contentDocument === null; } catch (e) { opaque = true; }
-      RPT.log("sandbox-opaque", opaque, "origin is expected to be null", rid);
+      parent.RPT.log("sandbox-opaque", opaque, "origin is expected to be null", rid);
     }
   };
 })();
