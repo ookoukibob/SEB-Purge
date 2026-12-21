@@ -21,17 +21,23 @@
       if (!loadDone) { loadDone = true; loadedResolve("timeout"); }
       if (!readyDone) { readyDone = true; readyResolve("ready-timeout"); }
     }, 6000);
+    function maybeClearTimer() {
+      if (loadDone && readyDone) clearTimeout(timer);
+    }
     frame.addEventListener("load", function () {
       if (!loadDone) { loadDone = true; loadedResolve("loaded"); }
+      maybeClearTimer();
     }, { once: true });
     frame.addEventListener("error", function () {
       if (!loadDone) { loadDone = true; loadedResolve("load-error"); }
+      maybeClearTimer();
     }, { once: true });
     if (sandbox) frame.setAttribute("sandbox", sandbox);
     records[id] = {
       frame: frame, loaded: loaded, ready: ready,
       markReady: function () {
-        if (!readyDone) { readyDone = true; readyResolve("ready"); clearTimeout(timer); }
+        if (!readyDone) { readyDone = true; readyResolve("ready"); }
+        maybeClearTimer();
       }
     };
     frame.src = src;
